@@ -36,6 +36,8 @@ export interface StoreProduct {
   readonly categoryLabel: string;
   readonly shortDescription: string;
   readonly fullDescription: string;
+  readonly thumbnailUrl?: string;
+  readonly bannerBgUrl?: string;
   readonly rating: string;
   readonly satisfaction: number;
   readonly sold: number;
