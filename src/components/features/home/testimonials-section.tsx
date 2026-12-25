@@ -13,13 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  ALL_TESTIMONIALS,
-  ROW_ONE_TESTIMONIALS,
-  ROW_TWO_TESTIMONIALS,
-  TESTIMONIAL_AVERAGE_RATING,
-  TESTIMONIAL_TOTAL_COUNT,
-} from "@/data/testimonials";
 import { cn } from "@/lib/utils";
 import type { Testimonial } from "@/types";
 
@@ -37,7 +30,6 @@ function TestimonialCard({
         className
       )}
     >
-      {/* Decorative quote watermark */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -top-2 right-3 select-none font-serif text-7xl leading-none text-foreground/[0.06] dark:text-foreground/[0.08]"
@@ -45,7 +37,6 @@ function TestimonialCard({
         &rdquo;
       </span>
 
-      {/* Top Row: Product + Stars */}
       <div className="relative z-10 flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           <ShoppingBag className="size-3 shrink-0" />
@@ -60,12 +51,10 @@ function TestimonialCard({
         </div>
       </div>
 
-      {/* Quote Text */}
       <p className="relative z-10 my-3.5 min-h-[42px] text-xs leading-relaxed text-foreground/90">
         &ldquo;{item.comment}&rdquo;
       </p>
 
-      {/* Bottom Row: Author + Timestamp */}
       <div className="relative z-10 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground">
@@ -83,16 +72,33 @@ function TestimonialCard({
   );
 }
 
-export function TestimonialsSection() {
+export function TestimonialsSection({
+  testimonials,
+  averageRating,
+  totalCount,
+}: {
+  readonly testimonials: readonly Testimonial[];
+  readonly averageRating: string;
+  readonly totalCount: number;
+}) {
   const [showAllModal, setShowAllModal] = React.useState(false);
   const [ratingFilter, setRatingFilter] = React.useState<"all" | 5 | 4>("all");
 
   const filteredTestimonials = React.useMemo(() => {
-    if (ratingFilter === "all") return ALL_TESTIMONIALS;
-    return ALL_TESTIMONIALS.filter(
+    if (ratingFilter === "all") return testimonials;
+    return testimonials.filter(
       (item) => Math.round(item.rating) === ratingFilter
     );
-  }, [ratingFilter]);
+  }, [testimonials, ratingFilter]);
+
+  if (testimonials.length === 0) {
+    return null;
+  }
+
+  const midpoint = Math.ceil(testimonials.length / 2);
+  const rowOne = testimonials.slice(0, midpoint);
+  const rowTwo =
+    testimonials.length > 1 ? testimonials.slice(midpoint) : testimonials;
 
   return (
     <section
@@ -107,9 +113,9 @@ export function TestimonialsSection() {
           <div className="flex items-center gap-2">
             <div className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card/85 px-3.5 text-xs font-semibold text-foreground shadow-xs backdrop-blur-sm">
               <Star className="size-3.5 fill-amber-400 text-amber-400" />
-              <span>{TESTIMONIAL_AVERAGE_RATING}</span>
+              <span>{averageRating}</span>
               <span className="font-normal text-muted-foreground">
-                ({TESTIMONIAL_TOTAL_COUNT})
+                ({totalCount})
               </span>
             </div>
 
@@ -127,43 +133,34 @@ export function TestimonialsSection() {
         }
       />
 
-      {/* 2-Row Smooth Marquee Container */}
       <div className="space-y-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_7%,black_93%,transparent)]">
-        {/* Row 1: Scroll Right */}
         <div className="marquee-group flex overflow-hidden py-2.5">
           <div className="animate-marquee-right flex w-max shrink-0 gap-3.5 pr-3.5">
-            {[...ROW_ONE_TESTIMONIALS, ...ROW_ONE_TESTIMONIALS].map(
-              (item, idx) => (
-                <TestimonialCard key={`${item.id}-${idx}`} item={item} />
-              )
-            )}
+            {[...rowOne, ...rowOne].map((item, idx) => (
+              <TestimonialCard key={`${item.id}-r1-${idx}`} item={item} />
+            ))}
           </div>
         </div>
 
-        {/* Row 2: Scroll Left */}
         <div className="marquee-group flex overflow-hidden py-2.5">
           <div className="animate-marquee-left flex w-max shrink-0 gap-3.5 pr-3.5">
-            {[...ROW_TWO_TESTIMONIALS, ...ROW_TWO_TESTIMONIALS].map(
-              (item, idx) => (
-                <TestimonialCard key={`${item.id}-${idx}`} item={item} />
-              )
-            )}
+            {[...rowTwo, ...rowTwo].map((item, idx) => (
+              <TestimonialCard key={`${item.id}-r2-${idx}`} item={item} />
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Modal: Semua Ulasan Pelanggan */}
       <Dialog open={showAllModal} onOpenChange={setShowAllModal}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Kata Pelanggan Setia subapps</DialogTitle>
             <DialogDescription>
-              Rating rata-rata {TESTIMONIAL_AVERAGE_RATING} dari{" "}
-              {TESTIMONIAL_TOTAL_COUNT} ulasan pelanggan terverifikasi.
+              Rating rata-rata {averageRating} dari {totalCount} ulasan
+              pelanggan terverifikasi.
             </DialogDescription>
           </DialogHeader>
 
-          {/* Rating Filter Pills */}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -172,7 +169,7 @@ export function TestimonialsSection() {
               onClick={() => setRatingFilter("all")}
               className="rounded-full px-3"
             >
-              Semua ({ALL_TESTIMONIALS.length})
+              Semua ({testimonials.length})
             </Button>
             <Button
               type="button"

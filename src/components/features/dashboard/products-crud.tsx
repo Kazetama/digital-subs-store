@@ -1,11 +1,15 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
+  ExternalLink,
   ImageIcon,
   KeyRound,
   Layers3,
+  Loader2,
   Package,
   Pencil,
   Plus,
@@ -27,20 +31,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  getDashboardInventorySummary,
-  getProductStockStats,
-  INITIAL_ADMIN_CATEGORIES,
-  INITIAL_ADMIN_PRODUCTS,
-} from "@/data/dashboard";
+import { getProductStockStats } from "@/data/dashboard";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { AdminProduct, ProductEditorTab } from "@/types";
+import type { AdminCategory, AdminProduct, ProductEditorTab } from "@/types";
 
-export function ProductsCrud() {
-  const [products, setProducts] = React.useState<readonly AdminProduct[]>(
-    INITIAL_ADMIN_PRODUCTS
-  );
+export function ProductsCrud({
+  initialProducts,
+  categories,
+}: {
+  readonly initialProducts: readonly AdminProduct[];
+  readonly categories: readonly AdminCategory[];
+}) {
+  const router = useRouter();
+  const [products, setProducts] =
+    React.useState<readonly AdminProduct[]>(initialProducts);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
   const [pageSize, setPageSize] = React.useState(10);
@@ -52,19 +57,31 @@ export function ProductsCrud() {
   const [editorTab, setEditorTab] = React.useState<ProductEditorTab>("info");
   const [editorSession, setEditorSession] = React.useState(0);
 
-  const [deleteTarget, setDeleteTarget] =
-    React.useState<AdminProduct | null>(null);
-
-  const summary = React.useMemo(
-    () => getDashboardInventorySummary(products),
-    [products]
+  const [deleteTarget, setDeleteTarget] = React.useState<AdminProduct | null>(
+    null
   );
+  const [deleting, setDeleting] = React.useState(false);
 
-  const missingMediaCount = React.useMemo(
-    () =>
-      products.filter((p) => !p.thumbnailUrl || !p.bannerBgUrl).length,
-    [products]
-  );
+  const summary = React.useMemo(() => {
+    let totalPackages = 0;
+    let totalEffectiveStock = 0;
+    let missingMediaCount = 0;
+
+    for (const p of products) {
+      totalPackages += p.packages.length;
+      if (!p.thumbnailUrl || !p.bannerBgUrl) missingMediaCount += 1;
+      for (const pkg of p.packages) {
+        if (pkg.isActive) totalEffectiveStock += pkg.effectiveStock;
+      }
+    }
+
+    return {
+      totalProducts: products.length,
+      totalPackages,
+      totalEffectiveStock,
+      missingMediaCount,
+    };
+  }, [products]);
 
   const filteredProducts = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -87,10 +104,7 @@ export function ProductsCrud() {
   const safePage = Math.min(currentPage, totalPages);
   const paginatedProducts = React.useMemo(
     () =>
-      filteredProducts.slice(
-        (safePage - 1) * pageSize,
-        safePage * pageSize
-      ),
+      filteredProducts.slice((safePage - 1) * pageSize, safePage * pageSize),
     [filteredProducts, safePage, pageSize]
   );
 
@@ -101,7 +115,7 @@ export function ProductsCrud() {
     setEditorOpen(true);
   };
 
-  const handleSaveProduct = (saved: AdminProduct) => {
+  const handleSavedProduct = (saved: AdminProduct) => {
     setProducts((prev) => {
       const exists = prev.some((p) => p.id === saved.id);
       if (exists) {
@@ -109,12 +123,24 @@ export function ProductsCrud() {
       }
       return [saved, ...prev];
     });
+    router.refresh();
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/products/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+        setDeleteTarget(null);
+        router.refresh();
+      }
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -157,10 +183,10 @@ export function ProductsCrud() {
           <CardContent className="flex items-center justify-between gap-3 p-4">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
-                Stok Akun Tersedia
+                Total Stok Storefront
               </p>
               <p className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-                {summary.totalAvailableStocks}
+                {summary.totalEffectiveStock}
               </p>
             </div>
             <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -173,10 +199,10 @@ export function ProductsCrud() {
           <CardContent className="flex items-center justify-between gap-3 p-4">
             <div>
               <p className="text-xs font-medium text-muted-foreground">
-                Belum Ada Gambar
+                Belum Lengkap Gambar
               </p>
               <p className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-                {missingMediaCount}
+                {summary.missingMediaCount}
               </p>
             </div>
             <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
@@ -188,7 +214,6 @@ export function ProductsCrud() {
 
       {/* Unified Desktop Table Card */}
       <div className="hidden overflow-hidden rounded-2xl border border-border/70 bg-card/90 shadow-xs backdrop-blur-sm md:block">
-        {/* Integrated Toolbar Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/15 px-5 py-3.5">
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
             <div className="relative w-64 sm:w-72">
@@ -216,7 +241,7 @@ export function ProductsCrud() {
                 className="h-9 w-48 cursor-pointer appearance-none rounded-xl border border-input bg-background pr-8 pl-3 text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="all">Semua Kategori</option>
-                {INITIAL_ADMIN_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
                   </option>
@@ -236,7 +261,6 @@ export function ProductsCrud() {
           </Button>
         </div>
 
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
@@ -245,7 +269,7 @@ export function ProductsCrud() {
                 <th className="px-4 py-3">Kategori</th>
                 <th className="px-4 py-3">Media</th>
                 <th className="px-4 py-3">Paket Layanan</th>
-                <th className="px-4 py-3">Stok Akun</th>
+                <th className="px-4 py-3">Stok Storefront</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Aksi</th>
               </tr>
@@ -273,13 +297,11 @@ export function ProductsCrud() {
                         <div className="flex items-center gap-3">
                           <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted">
                             {product.thumbnailUrl ? (
-                              <div
-                                role="img"
-                                aria-label={product.name}
-                                className="h-full w-full bg-cover bg-center"
-                                style={{
-                                  backgroundImage: `url("${product.thumbnailUrl}")`,
-                                }}
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={product.thumbnailUrl}
+                                alt={product.name}
+                                className="size-full object-cover"
                               />
                             ) : (
                               <ImageIcon className="size-4 text-muted-foreground/60" />
@@ -294,9 +316,14 @@ export function ProductsCrud() {
                                 <Star className="size-3 shrink-0 fill-amber-400 text-amber-400" />
                               )}
                             </div>
-                            <p className="truncate font-mono text-[11px] text-muted-foreground">
-                              /produk/{product.slug}
-                            </p>
+                            <Link
+                              href={`/produk/${product.slug}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-primary"
+                            >
+                              <span>/produk/{product.slug}</span>
+                              <ExternalLink className="size-2.5" />
+                            </Link>
                           </div>
                         </div>
                       </td>
@@ -369,7 +396,7 @@ export function ProductsCrud() {
                           <span>
                             {stats.availableCount > 0
                               ? `${stats.availableCount} Tersedia`
-                              : "Kosong"}
+                              : "Habis (0)"}
                           </span>
                         </button>
                       </td>
@@ -432,7 +459,7 @@ export function ProductsCrud() {
         />
       </div>
 
-      {/* Mobile Toolbar + Cards + Pagination */}
+      {/* Mobile Cards */}
       <div className="space-y-3 md:hidden">
         <div className="flex flex-col gap-2.5 rounded-2xl border border-border/70 bg-card/90 p-3.5 shadow-xs backdrop-blur-sm">
           <div className="relative">
@@ -461,7 +488,7 @@ export function ProductsCrud() {
                 className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-input bg-background pr-8 pl-3 text-xs font-medium text-foreground outline-none"
               >
                 <option value="all">Semua Kategori</option>
-                {INITIAL_ADMIN_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
                   </option>
@@ -481,105 +508,101 @@ export function ProductsCrud() {
           </div>
         </div>
 
-        {paginatedProducts.map((product) => {
-          const stats = getProductStockStats(product);
+        {paginatedProducts.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border/70 bg-card/60 px-4 py-10 text-center text-xs text-muted-foreground">
+            Tidak ada produk yang ditemukan.
+          </div>
+        ) : (
+          paginatedProducts.map((product) => {
+            const stats = getProductStockStats(product);
 
-          return (
-            <div
-              key={product.id}
-              className="rounded-2xl border border-border/70 bg-card/90 p-4 shadow-xs backdrop-blur-sm"
-            >
-              <div className="flex items-start gap-3">
-                <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted">
-                  {product.thumbnailUrl ? (
-                    <div
-                      role="img"
-                      aria-label={product.name}
-                      className="h-full w-full bg-cover bg-center"
-                      style={{
-                        backgroundImage: `url("${product.thumbnailUrl}")`,
-                      }}
-                    />
-                  ) : (
-                    <ImageIcon className="size-4 text-muted-foreground/60" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {product.name}
+            return (
+              <div
+                key={product.id}
+                className="rounded-2xl border border-border/70 bg-card/90 p-4 shadow-xs backdrop-blur-sm"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted">
+                    {product.thumbnailUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={product.thumbnailUrl}
+                        alt={product.name}
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="size-4 text-muted-foreground/60" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {product.name}
+                      </p>
+                      <Badge
+                        variant={product.isActive ? "secondary" : "outline"}
+                        className={
+                          product.isActive
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                            : "text-muted-foreground"
+                        }
+                      >
+                        {product.isActive ? "Aktif" : "Nonaktif"}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {product.categoryName} &bull; {product.packages.length}{" "}
+                      Paket &bull; {stats.availableCount} Stok Tersedia
                     </p>
-                    <Badge
-                      variant={product.isActive ? "secondary" : "outline"}
-                      className={
-                        product.isActive
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {product.isActive ? "Aktif" : "Nonaktif"}
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {product.categoryName} &bull; {product.packages.length}{" "}
-                    Paket &bull; {stats.availableCount} Stok Tersedia
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Badge variant="outline" className="text-[10px]">
-                      Ikon: {product.thumbnailUrl ? "Ada" : "Kosong"}
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      BG: {product.bannerBgUrl ? "Ada" : "Kosong"}
-                    </Badge>
                   </div>
                 </div>
-              </div>
 
-              <div className="mt-3 flex flex-wrap justify-end gap-1.5 border-t border-border/50 pt-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => openEditor(product, "packages")}
-                  className="rounded-lg"
-                >
-                  <Layers3 className="size-3" />
-                  <span>Paket</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => openEditor(product, "stocks")}
-                  className="rounded-lg"
-                >
-                  <KeyRound className="size-3" />
-                  <span>Stok</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => openEditor(product, "info")}
-                  className="rounded-lg"
-                >
-                  <Pencil className="size-3" />
-                  <span>Edit</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="xs"
-                  onClick={() => setDeleteTarget(product)}
-                  className="rounded-lg"
-                >
-                  <Trash2 className="size-3" />
-                  <span>Hapus</span>
-                </Button>
+                <div className="mt-3 flex flex-wrap justify-end gap-1.5 border-t border-border/50 pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => openEditor(product, "packages")}
+                    className="rounded-lg"
+                  >
+                    <Layers3 className="size-3" />
+                    <span>Paket</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => openEditor(product, "stocks")}
+                    className="rounded-lg"
+                  >
+                    <KeyRound className="size-3" />
+                    <span>Stok</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => openEditor(product, "info")}
+                    className="rounded-lg"
+                  >
+                    <Pencil className="size-3" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="xs"
+                    onClick={() => setDeleteTarget(product)}
+                    className="rounded-lg"
+                  >
+                    <Trash2 className="size-3" />
+                    <span>Hapus</span>
+                  </Button>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
 
         <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/90 shadow-xs backdrop-blur-sm">
           <TablePagination
@@ -602,12 +625,13 @@ export function ProductsCrud() {
         key={`${editingProduct?.id ?? "new"}-${editorTab}-${editorSession}`}
         open={editorOpen}
         onOpenChange={setEditorOpen}
+        categories={categories}
         initialProduct={editingProduct}
         initialTab={editorTab}
-        onSave={handleSaveProduct}
+        onSaved={handleSavedProduct}
       />
 
-      {/* Delete Confirmation Dialog (Clean Padded Footer) */}
+      {/* Delete Confirmation Dialog */}
       <Dialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -619,13 +643,14 @@ export function ProductsCrud() {
             <DialogTitle>Hapus Produk?</DialogTitle>
             <DialogDescription>
               Produk <strong>{deleteTarget?.name}</strong> beserta paket dan
-              stoknya akan dihapus dari daftar tampilan sementara.
+              stoknya akan dihapus permanen dari database Turso.
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <Button
               type="button"
               variant="outline"
+              disabled={deleting}
               onClick={() => setDeleteTarget(null)}
               className="rounded-xl px-4"
             >
@@ -634,10 +659,12 @@ export function ProductsCrud() {
             <Button
               type="button"
               variant="destructive"
+              disabled={deleting}
               onClick={handleConfirmDelete}
               className="rounded-xl px-4"
             >
-              Hapus
+              {deleting && <Loader2 className="size-3.5 animate-spin" />}
+              <span>Hapus</span>
             </Button>
           </div>
         </DialogContent>

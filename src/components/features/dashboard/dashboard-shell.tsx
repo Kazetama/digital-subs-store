@@ -8,19 +8,20 @@ import {
   FolderKanban,
   ImageIcon,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Package,
   ReceiptText,
   Settings,
   TicketPercent,
+  Users,
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/common/brand-logo";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -30,64 +31,41 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuthSession } from "@/hooks/use-auth-session";
-import { useIsMounted } from "@/hooks/use-is-mounted";
-import { clearAuthSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import type { AuthSession } from "@/types";
 
 interface SidebarNavItem {
   readonly href: string;
   readonly label: string;
   readonly icon: React.ComponentType<{ className?: string }>;
   readonly exact?: boolean;
+  readonly badgeCount?: number;
 }
 
-const PRIMARY_NAV: readonly SidebarNavItem[] = [
-  {
-    href: "/dashboard",
-    label: "Ringkasan",
-    icon: LayoutDashboard,
-    exact: true,
-  },
-];
-
-const CATALOG_NAV: readonly SidebarNavItem[] = [
-  {
-    href: "/dashboard/kategori",
-    label: "Kategori",
-    icon: FolderKanban,
-  },
-  {
-    href: "/dashboard/produk",
-    label: "Produk, Paket & Stok",
-    icon: Package,
-  },
-];
-
-const UPCOMING_NAV: readonly {
-  readonly label: string;
-  readonly icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { label: "Pesanan & Transaksi", icon: ReceiptText },
-  { label: "Voucher Promo", icon: TicketPercent },
-  { label: "Banner & Konten", icon: ImageIcon },
-  { label: "Pengaturan Toko", icon: Settings },
-];
+interface SidebarSection {
+  readonly title: string;
+  readonly items: readonly SidebarNavItem[];
+}
 
 const PAGE_TITLES: Record<string, string> = {
-  "/dashboard": "Ringkasan Dashboard",
-  "/dashboard/kategori": "Kelola Kategori",
+  "/dashboard": "Ringkasan Operasional",
+  "/dashboard/pesanan": "Pesanan & Transaksi",
   "/dashboard/produk": "Produk, Paket & Stok Akun",
+  "/dashboard/kategori": "Kelola Kategori",
+  "/dashboard/pelanggan": "Pelanggan & Loyalti",
+  "/dashboard/voucher": "Voucher Promo",
+  "/dashboard/konten": "Banner Beranda & Ulasan",
+  "/dashboard/pengaturan": "Pengaturan Toko, QRIS & Akun",
 };
 
-function DashboardSkeleton() {
+export function DashboardSkeleton() {
   return (
     <div className="relative z-10 flex min-h-screen w-full flex-1">
       <aside className="hidden w-64 shrink-0 border-r border-border/60 bg-card/70 p-4 lg:flex lg:flex-col lg:gap-4">
         <Skeleton className="h-9 w-36 rounded-lg" />
         <Skeleton className="h-px w-full" />
         <div className="space-y-2">
-          {Array.from({ length: 6 }).map((_, idx) => (
+          {Array.from({ length: 8 }).map((_, idx) => (
             <Skeleton key={idx} className="h-9 w-full rounded-xl" />
           ))}
         </div>
@@ -109,6 +87,8 @@ interface SidebarContentProps {
   readonly pathname: string;
   readonly sessionName: string;
   readonly sessionEmail: string;
+  readonly pendingOrdersCount: number;
+  readonly isLoggingOut: boolean;
   readonly onNavigate?: () => void;
   readonly onLogout: () => void;
 }
@@ -117,95 +97,116 @@ function SidebarContent({
   pathname,
   sessionName,
   sessionEmail,
+  pendingOrdersCount,
+  isLoggingOut,
   onNavigate,
   onLogout,
 }: SidebarContentProps) {
+  const sections: readonly SidebarSection[] = [
+    {
+      title: "Operasional",
+      items: [
+        {
+          href: "/dashboard",
+          label: "Ringkasan",
+          icon: LayoutDashboard,
+          exact: true,
+        },
+        {
+          href: "/dashboard/pesanan",
+          label: "Pesanan & Transaksi",
+          icon: ReceiptText,
+          badgeCount: pendingOrdersCount,
+        },
+      ],
+    },
+    {
+      title: "Katalog & Inventori",
+      items: [
+        {
+          href: "/dashboard/produk",
+          label: "Produk, Paket & Stok",
+          icon: Package,
+        },
+        {
+          href: "/dashboard/kategori",
+          label: "Kategori",
+          icon: FolderKanban,
+        },
+      ],
+    },
+    {
+      title: "Pelanggan & Promo",
+      items: [
+        {
+          href: "/dashboard/pelanggan",
+          label: "Pelanggan & Loyalti",
+          icon: Users,
+        },
+        {
+          href: "/dashboard/voucher",
+          label: "Voucher Promo",
+          icon: TicketPercent,
+        },
+      ],
+    },
+    {
+      title: "Toko & Tampilan",
+      items: [
+        {
+          href: "/dashboard/konten",
+          label: "Banner & Ulasan",
+          icon: ImageIcon,
+        },
+        {
+          href: "/dashboard/pengaturan",
+          label: "Pengaturan & QRIS",
+          icon: Settings,
+        },
+      ],
+    },
+  ];
+
   const isActive = (item: SidebarNavItem) =>
     item.exact ? pathname === item.href : pathname.startsWith(item.href);
 
   return (
     <div className="flex h-full flex-col justify-between">
-      <div className="space-y-5 overflow-y-auto px-3 py-4">
-        {/* Utama */}
-        <div className="space-y-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Utama
-          </p>
-          {PRIMARY_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary/12 text-primary"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                )}
-              >
-                <Icon className="size-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Katalog & Inventori */}
-        <div className="space-y-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Katalog &amp; Inventori
-          </p>
-          {CATALOG_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary/12 text-primary"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                )}
-              >
-                <Icon className="size-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Segera Hadir */}
-        <div className="space-y-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Lainnya
-          </p>
-          {UPCOMING_NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground/60 select-none"
-              >
-                <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="size-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                <Badge
-                  variant="outline"
-                  className="h-4 shrink-0 px-1.5 text-[9px] font-medium text-muted-foreground/75"
+      <div className="space-y-4 overflow-y-auto px-3 py-4">
+        {sections.map((section) => (
+          <div key={section.title} className="space-y-1">
+            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {section.title}
+            </p>
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary/12 text-primary"
+                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                  )}
                 >
-                  Segera
-                </Badge>
-              </div>
-            );
-          })}
-        </div>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badgeCount !== undefined && item.badgeCount > 0 && (
+                    <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+                      {item.badgeCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
       {/* Bottom Profile & Logout */}
@@ -235,10 +236,15 @@ function SidebarContent({
             type="button"
             variant="destructive"
             size="sm"
+            disabled={isLoggingOut}
             onClick={onLogout}
             className="h-8 rounded-xl px-3 text-xs font-semibold"
           >
-            <LogOut className="size-3.5" />
+            {isLoggingOut ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <LogOut className="size-3.5" />
+            )}
             <span>Keluar</span>
           </Button>
         </div>
@@ -248,53 +254,28 @@ function SidebarContent({
 }
 
 export function DashboardShell({
+  session,
+  pendingOrdersCount,
   children,
 }: {
+  readonly session: AuthSession;
+  readonly pendingOrdersCount: number;
   readonly children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const mounted = useIsMounted();
-  const session = useAuthSession();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
-  React.useEffect(() => {
-    if (mounted && !session) {
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
       router.replace("/login");
+      router.refresh();
     }
-  }, [mounted, session, router]);
-
-  const handleLogout = () => {
-    clearAuthSession();
-    router.replace("/login");
   };
-
-  if (!mounted) {
-    return <DashboardSkeleton />;
-  }
-
-  if (!session) {
-    return (
-      <div className="relative z-10 flex flex-1 items-center justify-center px-4">
-        <Card className="w-full max-w-sm rounded-2xl border border-border/70 bg-card/85 text-center backdrop-blur-sm">
-          <CardContent className="space-y-3 p-6">
-            <p className="text-sm font-medium text-foreground">
-              Mengalihkan ke halaman masuk...
-            </p>
-            <Link
-              href="/login"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "rounded-full"
-              )}
-            >
-              Ke Halaman Masuk
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   const pageTitle = PAGE_TITLES[pathname] ?? "Dashboard";
 
@@ -316,6 +297,8 @@ export function DashboardShell({
           pathname={pathname}
           sessionName={session.name}
           sessionEmail={session.email}
+          pendingOrdersCount={pendingOrdersCount}
+          isLoggingOut={isLoggingOut}
           onLogout={handleLogout}
         />
       </aside>
@@ -324,7 +307,7 @@ export function DashboardShell({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Top Bar */}
         <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex min-w-0 items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger
                 render={
@@ -357,10 +340,12 @@ export function DashboardShell({
                     pathname={pathname}
                     sessionName={session.name}
                     sessionEmail={session.email}
+                    pendingOrdersCount={pendingOrdersCount}
+                    isLoggingOut={isLoggingOut}
                     onNavigate={() => setMobileOpen(false)}
                     onLogout={() => {
                       setMobileOpen(false);
-                      handleLogout();
+                      void handleLogout();
                     }}
                   />
                 </div>
@@ -390,7 +375,7 @@ export function DashboardShell({
         </header>
 
         {/* Active Dashboard Page Content */}
-        <main className="w-full flex-1 px-5 py-5 sm:px-6 sm:py-6">
+        <main className="w-full flex-1 px-4 py-5 sm:px-6 sm:py-6">
           {children}
         </main>
       </div>

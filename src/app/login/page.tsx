@@ -1,15 +1,26 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { PageShell } from "@/components/common/page-shell";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { LoginForm } from "@/components/features/auth/login-form";
+import { getServerAdminSession } from "@/lib/server/auth";
 
 export const metadata: Metadata = {
   title: "Masuk",
   description: "Masuk ke akun subapps untuk mengelola layanan dan transaksi.",
 };
+
+async function LoginGate() {
+  const session = await getServerAdminSession();
+  if (session) {
+    redirect("/dashboard");
+  }
+  return <LoginForm />;
+}
 
 export default function LoginPage() {
   return (
@@ -32,7 +43,9 @@ export default function LoginPage() {
 
       {/* Centered Login Card */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
-        <LoginForm />
+        <Suspense fallback={<LoginForm />}>
+          <LoginGate />
+        </Suspense>
       </main>
 
       {/* Minimal Footer */}

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, SearchX } from "lucide-react";
 
@@ -10,7 +11,9 @@ import { cn } from "@/lib/utils";
 export default function NotFound() {
   return (
     <PageShell>
-      <Navbar />
+      <Suspense fallback={<div className="h-18" />}>
+        <Navbar />
+      </Suspense>
 
       <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-20 sm:px-6">
         <div className="w-full max-w-md rounded-3xl border border-border/70 bg-card/85 p-8 text-center shadow-sm backdrop-blur-sm">

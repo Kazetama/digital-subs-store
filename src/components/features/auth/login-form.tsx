@@ -34,13 +34,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { useAuthSession } from "@/hooks/use-auth-session";
-import { useIsMounted } from "@/hooks/use-is-mounted";
-import {
-  authenticateDemoUser,
-  DEMO_ADMIN_CREDENTIALS,
-  saveAuthSession,
-} from "@/lib/auth";
 import { hasFieldErrors, validateLoginCredentials } from "@/lib/validators";
 import type {
   LoginCredentials,
@@ -48,10 +41,14 @@ import type {
   LoginSubmitStatus,
 } from "@/types";
 
+interface LoginApiResponse {
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly fieldErrors?: LoginFieldErrors;
+}
+
 export function LoginForm() {
   const router = useRouter();
-  const mounted = useIsMounted();
-  const session = useAuthSession();
 
   const [credentials, setCredentials] = React.useState<LoginCredentials>({
     email: "",
@@ -62,33 +59,8 @@ export function LoginForm() {
   const [status, setStatus] = React.useState<LoginSubmitStatus>("idle");
   const [showPassword, setShowPassword] = React.useState(false);
   const [showResetDialog, setShowResetDialog] = React.useState(false);
-  const submitTimerRef = React.useRef<number | null>(null);
 
-  React.useEffect(() => {
-    if (mounted && session) {
-      router.replace("/dashboard");
-    }
-  }, [mounted, session, router]);
-
-  React.useEffect(() => {
-    return () => {
-      if (submitTimerRef.current !== null) {
-        window.clearTimeout(submitTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleFillDemo = () => {
-    setCredentials((prev) => ({
-      ...prev,
-      email: DEMO_ADMIN_CREDENTIALS.email,
-      password: DEMO_ADMIN_CREDENTIALS.password,
-    }));
-    setErrors({});
-    setStatus("idle");
-  };
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const validationErrors = validateLoginCredentials({
@@ -105,26 +77,40 @@ export function LoginForm() {
     setErrors({});
     setStatus("submitting");
 
-    if (submitTimerRef.current !== null) {
-      window.clearTimeout(submitTimerRef.current);
-    }
-
-    submitTimerRef.current = window.setTimeout(() => {
-      const result = authenticateDemoUser({
-        email: credentials.email,
-        password: credentials.password,
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: credentials.email.trim(),
+          password: credentials.password,
+          rememberMe: credentials.rememberMe,
+        }),
       });
 
-      if (!result.ok) {
-        setErrors({ form: result.error });
+      const data = (await response.json()) as LoginApiResponse;
+
+      if (!response.ok || !data.ok) {
+        setErrors(
+          data.fieldErrors ?? {
+            form: data.error ?? "Email atau kata sandi salah.",
+          }
+        );
         setStatus("error");
         return;
       }
 
-      saveAuthSession(result.session, credentials.rememberMe);
       setStatus("success");
       router.replace("/dashboard");
-    }, 450);
+      router.refresh();
+    } catch {
+      setErrors({
+        form: "Gagal terhubung ke server. Periksa koneksi Anda dan coba lagi.",
+      });
+      setStatus("error");
+    }
   };
 
   return (
@@ -137,7 +123,7 @@ export function LoginForm() {
             className="gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium"
           >
             <Lock className="size-3" />
-            <span>Akses Akun</span>
+            <span>Akses Admin</span>
           </Badge>
           <div className="space-y-1">
             <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
@@ -178,7 +164,7 @@ export function LoginForm() {
                     }
                     if (status !== "idle") setStatus("idle");
                   }}
-                  placeholder="admin@subapps.id"
+                  placeholder="nama@domain.com"
                   aria-invalid={Boolean(errors.email)}
                   className="h-11 rounded-xl bg-background/80 pl-10 text-sm"
                 />
@@ -285,13 +271,13 @@ export function LoginForm() {
 
             <Button
               type="submit"
-              disabled={status === "submitting"}
+              disabled={status === "submitting" || status === "success"}
               className="h-11 w-full rounded-xl text-sm font-semibold shadow-sm"
             >
               {status === "submitting" ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Memproses...</span>
+                  <span>Memverifikasi...</span>
                 </>
               ) : (
                 <>
@@ -304,30 +290,13 @@ export function LoginForm() {
 
           <Separator />
 
-          {/* Closed-access Notice + Temporary Demo Helper */}
-          <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-              <p>
-                Pendaftaran akun baru tidak dibuka untuk umum. Hubungi
-                administrator subapps jika Anda memerlukan akses.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
-              <span className="font-mono text-[11px] text-foreground/80">
-                Akun sementara: {DEMO_ADMIN_CREDENTIALS.email} /{" "}
-                {DEMO_ADMIN_CREDENTIALS.password}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={handleFillDemo}
-                className="rounded-full px-2.5 text-[11px]"
-              >
-                Isi Otomatis
-              </Button>
-            </div>
+          {/* Closed-access Notice */}
+          <div className="flex items-start gap-2.5 rounded-xl border border-border/60 bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+            <p>
+              Pendaftaran akun baru tidak dibuka untuk umum. Hubungi
+              administrator subapps jika Anda memerlukan akses.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -343,8 +312,11 @@ export function LoginForm() {
             </DialogDescription>
           </DialogHeader>
           <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            Silakan hubungi administrator atau tim operasional subapps dengan
-            menyertakan email akun Anda untuk melakukan reset kata sandi.
+            Silakan hubungi administrator atau gunakan perintah CLI server{" "}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+              npm run db:set-admin
+            </code>{" "}
+            untuk mengatur ulang kata sandi di database.
           </p>
           <DialogFooter>
             <Button

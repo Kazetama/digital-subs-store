@@ -16,9 +16,25 @@ export function sanitizePhoneInput(value: string): string {
   return value.replace(/[^\d]/g, "");
 }
 
+export function normalizeIndonesianPhone(value: string): string {
+  const digits = sanitizePhoneInput(value);
+  if (digits.startsWith("62")) {
+    return digits.slice(2);
+  }
+  if (digits.startsWith("0")) {
+    return digits.slice(1);
+  }
+  return digits;
+}
+
+export function formatIndonesianPhone(value: string): string {
+  const local = normalizeIndonesianPhone(value);
+  return local ? `+62${local}` : "";
+}
+
 export function isValidIndonesianPhone(phone: string): boolean {
-  const digits = sanitizePhoneInput(phone);
-  return digits.length >= 8 && digits.length <= 15;
+  const local = normalizeIndonesianPhone(phone);
+  return local.length >= 8 && local.length <= 14;
 }
 
 export function calculateOrderPricing(params: {
@@ -49,7 +65,12 @@ export function calculateOrderPricing(params: {
 }
 
 export function generateInvoiceCode(): string {
-  return `SUB-${Date.now().toString().slice(-4)}`;
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const randomSuffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `INV${year}${month}${day}${randomSuffix}`;
 }
 
 export function validateLoginCredentials(

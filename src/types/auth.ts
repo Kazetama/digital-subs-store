@@ -15,6 +15,7 @@ export type LoginSubmitStatus = "idle" | "submitting" | "success" | "error";
 export type AuthRole = "admin";
 
 export interface AuthSession {
+  readonly id: string;
   readonly email: string;
   readonly name: string;
   readonly role: AuthRole;

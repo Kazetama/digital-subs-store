@@ -2,13 +2,18 @@ import Link from "next/link";
 import { ImageIcon, Star } from "lucide-react";
 
 import { SectionHeader } from "@/components/common/section-header";
-import { Skeleton } from "@/components/ui/skeleton";
-import { getPopularProducts } from "@/data/products";
 import { cn } from "@/lib/utils";
+import type { StoreProduct } from "@/types";
 
-const POPULAR_PRODUCTS = getPopularProducts();
+export function MostPurchased({
+  products,
+}: {
+  readonly products: readonly StoreProduct[];
+}) {
+  if (products.length === 0) {
+    return null;
+  }
 
-export function MostPurchased() {
   return (
     <section
       aria-labelledby="heading-paling-banyak-dibeli"
@@ -20,14 +25,23 @@ export function MostPurchased() {
       />
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
-        {POPULAR_PRODUCTS.map((product) => (
+        {products.map((product) => (
           <Link
             key={product.id}
-            href={`/produk/${product.id}`}
+            href={`/produk/${product.slug ?? product.id}`}
             className="group relative flex h-[72px] w-full items-center gap-2 overflow-hidden rounded-xl border border-border/70 bg-card/85 px-2.5 text-left shadow-xs backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-[84px] sm:gap-3 sm:rounded-2xl sm:px-3.5"
           >
-            {/* Card Background Skeleton (placeholder for faded banner bg) */}
-            <Skeleton className="pointer-events-none absolute inset-y-0 right-0 w-3/5 rounded-none opacity-45 [mask-image:linear-gradient(to_right,transparent,black)]" />
+            {/* Faded Banner Background */}
+            {product.bannerBgUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={product.bannerBgUrl}
+                alt=""
+                className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/5 object-cover opacity-35 [mask-image:linear-gradient(to_right,transparent,black)]"
+              />
+            ) : (
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-3/5 bg-muted/50 opacity-60 [mask-image:linear-gradient(to_right,transparent,black)]" />
+            )}
 
             {/* Top-right Rank Ribbon (#1, #2, #3) */}
             {product.popularRank && (
@@ -36,10 +50,18 @@ export function MostPurchased() {
               </span>
             )}
 
-            {/* App Thumbnail Image Skeleton */}
-            <div className="relative z-10 flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/40 sm:size-12 sm:rounded-xl">
-              <Skeleton className="size-full rounded-lg sm:rounded-xl" />
-              <ImageIcon className="pointer-events-none absolute size-3.5 text-muted-foreground/45 sm:size-4" />
+            {/* App Thumbnail Image */}
+            <div className="relative z-10 flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/40 bg-muted sm:size-12 sm:rounded-xl">
+              {product.thumbnailUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={product.thumbnailUrl}
+                  alt={product.name}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <ImageIcon className="pointer-events-none size-3.5 text-muted-foreground/50 sm:size-4" />
+              )}
             </div>
 
             {/* Product Name & Category */}

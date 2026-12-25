@@ -7,13 +7,10 @@ import { ProductDetailSkeleton } from "@/components/features/product/product-det
 import { ProductDetailView } from "@/components/features/product/product-detail-view";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
-import { getProductById, STORE_PRODUCTS } from "@/data/products";
-
-export function generateStaticParams() {
-  return STORE_PRODUCTS.map((product) => ({
-    id: product.id,
-  }));
-}
+import {
+  getProductMetadataBySlug,
+  getStorefrontProductBySlug,
+} from "@/lib/server/storefront";
 
 export async function generateMetadata({
   params,
@@ -21,17 +18,17 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const product = getProductById(id);
+  const meta = await getProductMetadataBySlug(id);
 
-  if (!product) {
+  if (!meta) {
     return {
       title: "Produk Tidak Ditemukan",
     };
   }
 
   return {
-    title: product.name,
-    description: product.shortDescription,
+    title: meta.name,
+    description: meta.shortDescription,
   };
 }
 
@@ -41,13 +38,22 @@ async function ProductContent({
   readonly params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const product = getProductById(id);
+  const data = await getStorefrontProductBySlug(id);
 
-  if (!product) {
+  if (!data) {
     notFound();
   }
 
-  return <ProductDetailView product={product} />;
+  return (
+    <>
+      <ProductDetailView
+        product={data.product}
+        settings={data.settings}
+        availableVouchers={data.vouchers}
+      />
+      <Footer settings={data.settings} />
+    </>
+  );
 }
 
 export default function ProductPage({
@@ -57,13 +63,13 @@ export default function ProductPage({
 }) {
   return (
     <PageShell>
-      <Navbar />
+      <Suspense fallback={<div className="h-18" />}>
+        <Navbar />
+      </Suspense>
 
       <Suspense fallback={<ProductDetailSkeleton />}>
         <ProductContent params={params} />
       </Suspense>
-
-      <Footer />
     </PageShell>
   );
 }

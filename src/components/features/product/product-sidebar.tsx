@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   ArrowRight,
   Check,
@@ -13,29 +12,48 @@ import { RatingStars } from "@/components/common/rating-stars";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ORDER_STEPS } from "@/data/payment";
-import type { StoreProduct } from "@/types";
+import { buildAdminWhatsAppSupportUrl } from "@/lib/whatsapp";
+import type { StoreProduct, StoreSettingsPublic } from "@/types";
 
 interface ProductSidebarProps {
   readonly product: StoreProduct;
+  readonly settings: StoreSettingsPublic;
   readonly onOpenDescription: () => void;
   readonly onOpenReviews: () => void;
 }
 
-const RATING_DISTRIBUTION = [
-  { star: 5, pct: 75 },
-  { star: 4, pct: 20 },
-  { star: 3, pct: 5 },
-  { star: 2, pct: 0 },
-  { star: 1, pct: 0 },
-] as const;
+function computeRatingDistribution(product: StoreProduct) {
+  const total = product.reviews.length;
+  const stars = [5, 4, 3, 2, 1] as const;
+
+  if (total === 0) {
+    return stars.map((star) => ({
+      star,
+      pct: star === 5 ? 80 : star === 4 ? 20 : 0,
+    }));
+  }
+
+  return stars.map((star) => {
+    const count = product.reviews.filter(
+      (r) => Math.round(r.rating) === star
+    ).length;
+    return {
+      star,
+      pct: Math.round((count / total) * 100),
+    };
+  });
+}
 
 export function ProductSidebar({
   product,
+  settings,
   onOpenDescription,
   onOpenReviews,
 }: ProductSidebarProps) {
+  const ratingBars = computeRatingDistribution(product);
+  const numericRating = Number.parseFloat(product.rating) || 5;
+
   return (
     <aside className="space-y-4 lg:col-span-4">
       {/* Mini App Card */}
@@ -46,9 +64,17 @@ export function ProductSidebar({
             onClick={onOpenDescription}
             className="group flex w-full cursor-pointer items-center gap-3 text-left"
           >
-            <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50">
-              <Skeleton className="size-full rounded-none" />
-              <ImageIcon className="pointer-events-none absolute size-4 text-muted-foreground/45" />
+            <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-muted">
+              {product.thumbnailUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={product.thumbnailUrl}
+                  alt={product.name}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <ImageIcon className="pointer-events-none size-4 text-muted-foreground/45" />
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-foreground">
@@ -87,8 +113,8 @@ export function ProductSidebar({
               <Check className="size-3" />
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Klik tombol &ldquo;Pesan Sekarang&rdquo; untuk melanjutkan
-              pembayaran.
+              Klik tombol &ldquo;Pesan Sekarang&rdquo; untuk melihat QRIS &amp;
+              kirim pesanan ke WhatsApp Admin.
             </p>
           </div>
         </CardContent>
@@ -97,8 +123,13 @@ export function ProductSidebar({
       {/* Help Card */}
       <Card className="border-border/70 bg-card/85 backdrop-blur-sm">
         <CardContent className="p-4">
-          <Link
-            href="#hubungi"
+          <a
+            href={buildAdminWhatsAppSupportUrl(
+              `Halo Admin ${settings.storeName}, saya butuh bantuan mengenai produk ${product.name}.`,
+              settings.adminWhatsappNumber
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
             className="group flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
@@ -110,12 +141,12 @@ export function ProductSidebar({
                   Butuh bantuan?
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Tim kami siap membantu 24 jam
+                  Chat langsung ke WhatsApp Admin
                 </p>
               </div>
             </div>
             <ExternalLink className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
-          </Link>
+          </a>
         </CardContent>
       </Card>
 
@@ -134,10 +165,10 @@ export function ProductSidebar({
                 </span>
               </div>
               <div className="mt-1">
-                <RatingStars rating={5} sizeClassName="size-3.5" />
+                <RatingStars rating={numericRating} sizeClassName="size-3.5" />
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                {product.reviews.length} ulasan
+                {product.reviews.length} ulasan &bull; {product.sold} terjual
               </p>
               <div className="mt-2 flex -space-x-1.5">
                 {[1, 2, 3].map((i) => (
@@ -166,7 +197,7 @@ export function ProductSidebar({
                 Tingkat kepuasan
               </span>
               <div className="mt-3 flex items-end gap-2.5 text-[10px] text-muted-foreground">
-                {RATING_DISTRIBUTION.map((bar) => (
+                {ratingBars.map((bar) => (
                   <div
                     key={bar.star}
                     className="flex flex-col items-center gap-1"

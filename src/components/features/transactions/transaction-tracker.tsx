@@ -1,15 +1,16 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Loader2,
   ReceiptText,
   Search,
+  XCircle,
 } from "lucide-react";
 
 import { SectionHeader } from "@/components/common/section-header";
@@ -24,15 +25,23 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { findTransactionByQuery, RECENT_TRANSACTIONS } from "@/data/transactions";
 import { formatRupiah } from "@/lib/format";
-import type { TransactionRecord } from "@/types";
+import { buildAdminWhatsAppSupportUrl } from "@/lib/whatsapp";
+import type { StoreSettingsPublic, TransactionRecord } from "@/types";
 
-export function TransactionTracker() {
+export function TransactionTracker({
+  recentTransactions,
+  settings,
+}: {
+  readonly recentTransactions: readonly TransactionRecord[];
+  readonly settings: StoreSettingsPublic;
+}) {
   const [invoiceQuery, setInvoiceQuery] = React.useState("");
   const [searchError, setSearchError] = React.useState("");
-  const [selectedTx, setSelectedTx] =
-    React.useState<TransactionRecord | null>(null);
+  const [searching, setSearching] = React.useState(false);
+  const [selectedTx, setSelectedTx] = React.useState<TransactionRecord | null>(
+    null
+  );
   const [copied, setCopied] = React.useState(false);
 
   const openTransaction = (tx: TransactionRecord) => {
@@ -40,7 +49,7 @@ export function TransactionTracker() {
     setCopied(false);
   };
 
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const q = invoiceQuery.trim().toUpperCase();
     if (!q) {
@@ -48,16 +57,32 @@ export function TransactionTracker() {
       return;
     }
 
-    const found = findTransactionByQuery(q);
-    if (!found) {
-      setSearchError(
-        `Transaksi dengan invoice "${q}" tidak ditemukan. Periksa kembali nomor invoice Anda atau hubungi kami.`
-      );
-      return;
-    }
-
+    setSearching(true);
     setSearchError("");
-    openTransaction(found);
+    try {
+      const res = await fetch(
+        `/api/orders/track?invoice=${encodeURIComponent(q)}`
+      );
+      const data = (await res.json()) as {
+        readonly ok: boolean;
+        readonly transaction?: TransactionRecord;
+        readonly error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.transaction) {
+        setSearchError(
+          data.error ??
+            `Transaksi dengan invoice "${q}" tidak ditemukan. Periksa kembali nomor invoice Anda atau hubungi kami.`
+        );
+        return;
+      }
+
+      openTransaction(data.transaction);
+    } catch {
+      setSearchError("Gagal melacak transaksi. Coba lagi sebentar.");
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleCopyInvoice = async (invoice: string) => {
@@ -69,6 +94,9 @@ export function TransactionTracker() {
       // Clipboard API unavailable
     }
   };
+
+  const displayInvoice = (tx: TransactionRecord) =>
+    tx.fullInvoice ?? tx.maskedInvoice;
 
   return (
     <div className="space-y-10">
@@ -91,14 +119,19 @@ export function TransactionTracker() {
 
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
             Pesanan Kamu tidak terdaftar meskipun Kamu yakin telah memesan?
-            Harap tunggu 1-5 menit. Tetapi jika pesanan masih belum muncul, Kamu
-            bisa{" "}
-            <Link
-              href="#hubungi"
+            Harap tunggu 1-5 menit setelah kirim bukti QRIS ke Admin. Jika masih
+            belum berubah, Kamu bisa{" "}
+            <a
+              href={buildAdminWhatsAppSupportUrl(
+                "Halo Admin subapps, saya ingin menanyakan status pesanan saya.",
+                settings.adminWhatsappNumber
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
               className="font-medium text-sky-600 underline underline-offset-4 hover:text-sky-500 dark:text-sky-400"
             >
               Hubungi Kami.
-            </Link>
+            </a>
           </p>
 
           <form onSubmit={handleSearch} className="mt-7 text-left">
@@ -118,14 +151,19 @@ export function TransactionTracker() {
                   setInvoiceQuery(e.target.value);
                   if (searchError) setSearchError("");
                 }}
-                placeholder="INVXXXXXXXXXX"
+                placeholder="INV20261225XXXX"
                 className="h-11 flex-1 rounded-xl bg-background px-4 text-sm uppercase"
               />
               <Button
                 type="submit"
+                disabled={searching}
                 className="h-11 shrink-0 rounded-xl px-6 text-sm font-semibold"
               >
-                <Search className="size-4" />
+                {searching ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Search className="size-4" />
+                )}
                 <span>Cari Transaksi</span>
               </Button>
             </div>
@@ -136,40 +174,16 @@ export function TransactionTracker() {
                 <span>{searchError}</span>
               </div>
             )}
-
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span>Contoh:</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setInvoiceQuery("INV2026120808");
-                  setSearchError("");
-                }}
-                className="cursor-pointer rounded-full border border-border/70 bg-background/80 px-2.5 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:bg-muted"
-              >
-                INV2026120808
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInvoiceQuery("INV20261207A8");
-                  setSearchError("");
-                }}
-                className="cursor-pointer rounded-full border border-border/70 bg-background/80 px-2.5 py-0.5 font-mono text-[11px] text-foreground transition-colors hover:bg-muted"
-              >
-                INV20261207A8
-              </button>
-            </div>
           </form>
         </div>
       </section>
 
-      {/* 10 Transaksi Terakhir */}
+      {/* 10 Transaksi Terakhir (Live Turso) */}
       <section aria-labelledby="heading-10-transaksi">
         <SectionHeader
           id="heading-10-transaksi"
           title="10 Transaksi Terakhir"
-          description="Ini adalah 10 transaksi terakhir dari semua pengguna. Informasi yang tersedia mencakup tanggal transaksi, kode invoice, nomor ponsel, harga, dan status."
+          description="Ini adalah 10 transaksi terakhir secara real-time di subapps. Nomor invoice dan kontak disamarkan demi privasi."
         />
 
         {/* Desktop & Tablet Table */}
@@ -180,39 +194,50 @@ export function TransactionTracker() {
                 <tr className="border-b border-border/60 bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-3.5">Tanggal</th>
                   <th className="px-4 py-3.5">Nomor Invoice</th>
-                  <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5">Product</th>
+                  <th className="px-4 py-3.5">Kategori</th>
+                  <th className="px-4 py-3.5">Produk</th>
                   <th className="px-4 py-3.5 text-right">Harga</th>
                   <th className="px-4 py-3.5 text-center">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {RECENT_TRANSACTIONS.map((tx) => (
-                  <tr
-                    key={tx.id}
-                    onClick={() => openTransaction(tx)}
-                    className="cursor-pointer transition-colors hover:bg-muted/40"
-                  >
-                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
-                      {tx.date}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-mono font-semibold text-foreground">
-                      {tx.maskedInvoice}
-                    </td>
-                    <td className="px-4 py-3.5 text-muted-foreground">
-                      {tx.category}
-                    </td>
-                    <td className="px-4 py-3.5 font-medium text-foreground/90">
-                      {tx.product}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-foreground">
-                      {formatRupiah(tx.price)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <StatusPill status={tx.status} />
+                {recentTransactions.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-4 py-10 text-center text-muted-foreground"
+                    >
+                      Belum ada transaksi tercatat.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  recentTransactions.map((tx) => (
+                    <tr
+                      key={tx.id}
+                      onClick={() => openTransaction(tx)}
+                      className="cursor-pointer transition-colors hover:bg-muted/40"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
+                        {tx.date}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono font-semibold text-foreground">
+                        {tx.maskedInvoice}
+                      </td>
+                      <td className="px-4 py-3.5 text-muted-foreground">
+                        {tx.category}
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-foreground/90">
+                        {tx.product}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-foreground">
+                        {formatRupiah(tx.price)}
+                      </td>
+                      <td className="px-4 py-3.5 text-center">
+                        <StatusPill status={tx.status} />
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -220,7 +245,7 @@ export function TransactionTracker() {
 
         {/* Mobile Card List */}
         <div className="space-y-2.5 md:hidden">
-          {RECENT_TRANSACTIONS.map((tx) => (
+          {recentTransactions.map((tx) => (
             <button
               key={tx.id}
               type="button"
@@ -248,7 +273,7 @@ export function TransactionTracker() {
         </div>
       </section>
 
-      {/* Interactive Transaction Detail Dialog */}
+      {/* Transaction Detail Dialog */}
       <Dialog
         open={selectedTx !== null}
         onOpenChange={(open) => {
@@ -281,24 +306,28 @@ export function TransactionTracker() {
                       Nomor Invoice
                     </span>
                     <span className="font-mono text-sm font-bold text-foreground">
-                      {selectedTx.fullInvoice}
+                      {displayInvoice(selectedTx)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusPill status={selectedTx.status} />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => handleCopyInvoice(selectedTx.fullInvoice)}
-                      aria-label="Salin nomor invoice"
-                    >
-                      {copied ? (
-                        <Check className="size-3.5 text-emerald-500" />
-                      ) : (
-                        <Copy className="size-3.5" />
-                      )}
-                    </Button>
+                    {selectedTx.fullInvoice && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() =>
+                          handleCopyInvoice(selectedTx.fullInvoice!)
+                        }
+                        aria-label="Salin nomor invoice"
+                      >
+                        {copied ? (
+                          <Check className="size-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -306,7 +335,10 @@ export function TransactionTracker() {
                   <div className="flex justify-between gap-2">
                     <span className="text-muted-foreground">Produk</span>
                     <span className="text-right font-medium text-foreground">
-                      {selectedTx.product}
+                      {selectedTx.packageName ?? selectedTx.product}
+                      {selectedTx.quantity && selectedTx.quantity > 1
+                        ? ` (${selectedTx.quantity}x)`
+                        : ""}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
@@ -334,35 +366,47 @@ export function TransactionTracker() {
                   </div>
                 </div>
 
-                {/* 3-Step Status Progress */}
+                {/* Accurate 3-Step Status Progress */}
                 <div className="rounded-xl border border-border/60 bg-muted/25 p-3">
                   <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Status Pengiriman
                   </p>
-                  <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
-                    <div className="flex flex-col items-center gap-1">
-                      <CheckCircle2 className="size-4 text-emerald-500" />
-                      <span className="font-medium text-foreground">
-                        Pesanan Dibuat
-                      </span>
+                  {selectedTx.status === "Dibatalkan" ? (
+                    <div className="flex items-center justify-center gap-2 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      <XCircle className="size-4" />
+                      <span>Pesanan ini telah dibatalkan.</span>
                     </div>
-                    <div className="flex flex-col items-center gap-1">
-                      <CheckCircle2 className="size-4 text-emerald-500" />
-                      <span className="font-medium text-foreground">
-                        Pembayaran Diterima
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-center gap-1">
-                      {selectedTx.status === "Berhasil" ? (
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                      <div className="flex flex-col items-center gap-1">
                         <CheckCircle2 className="size-4 text-emerald-500" />
-                      ) : (
-                        <Clock className="size-4 text-amber-500" />
-                      )}
-                      <span className="font-medium text-foreground">
-                        Akun Dikirim
-                      </span>
+                        <span className="font-medium text-foreground">
+                          Pesanan Dibuat
+                        </span>
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        {selectedTx.status === "Berhasil" ||
+                        selectedTx.status === "Diproses" ? (
+                          <CheckCircle2 className="size-4 text-emerald-500" />
+                        ) : (
+                          <Clock className="size-4 text-amber-500" />
+                        )}
+                        <span className="font-medium text-foreground">
+                          Pembayaran Diterima
+                        </span>
+                      </div>
+                      <div className="flex flex-col items-center gap-1">
+                        {selectedTx.status === "Berhasil" ? (
+                          <CheckCircle2 className="size-4 text-emerald-500" />
+                        ) : (
+                          <Clock className="size-4 text-amber-500" />
+                        )}
+                        <span className="font-medium text-foreground">
+                          Akun Dikirim
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
             </>

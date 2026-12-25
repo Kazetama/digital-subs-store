@@ -1,17 +1,12 @@
 import { STORE_PRODUCTS } from "@/data/products";
+import { slugify } from "@/lib/format";
 import type {
   AdminCategory,
   AdminProduct,
   AdminProductStock,
 } from "@/types";
 
-export function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+export { slugify };
 
 function inferDurationDays(packageName: string): number {
   const lower = packageName.toLowerCase();
@@ -27,56 +22,70 @@ export const INITIAL_ADMIN_CATEGORIES: readonly AdminCategory[] = [
     slug: "ai",
     name: "AI & Produktivitas",
     description: "ChatGPT Plus, Claude Pro, Perplexity Pro",
+    iconKey: "sparkles",
     sortOrder: 1,
     isActive: true,
+    productCount: 3,
   },
   {
     id: "streaming",
     slug: "streaming",
     name: "Streaming & Entertainment",
     description: "Netflix 4K, YouTube Premium, Max (HBO), Disney+",
+    iconKey: "film",
     sortOrder: 2,
     isActive: true,
+    productCount: 4,
   },
   {
     id: "desain",
     slug: "desain",
     name: "Desain & Editing",
     description: "Canva Pro, CapCut Pro, Figma Professional",
+    iconKey: "palette",
     sortOrder: 3,
     isActive: true,
+    productCount: 3,
   },
   {
     id: "musik",
     slug: "musik",
     name: "Musik & Audio",
     description: "Spotify Premium, Apple Music",
+    iconKey: "music",
     sortOrder: 4,
     isActive: true,
+    productCount: 2,
   },
   {
     id: "office",
     slug: "office",
     name: "Productivity & Office",
     description: "Notion Plus AI, Adobe Creative Cloud, Microsoft 365",
+    iconKey: "briefcase",
     sortOrder: 5,
     isActive: true,
+    productCount: 3,
   },
   {
     id: "edukasi",
     slug: "edukasi",
     name: "Edukasi",
     description: "Duolingo Super, Grammarly Premium",
+    iconKey: "graduation-cap",
     sortOrder: 6,
     isActive: true,
+    productCount: 2,
   },
   {
     id: "vpn",
     slug: "vpn",
     name: "VPN & Keamanan",
     description: "NordVPN Premium",
+    iconKey: "shield-check",
     sortOrder: 7,
     isActive: true,
+    productCount: 1,
   },
 ];
 
@@ -85,6 +94,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-1",
       packageId: "chatgpt-private-1m",
+      orderId: null,
       credential: "gpt.user01@subapps.id | Pass: Sub@2026#01",
       notes: "Akun Private, login via web chatgpt.com",
       status: "available",
@@ -93,6 +103,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-2",
       packageId: "chatgpt-private-1m",
+      orderId: null,
       credential: "gpt.user02@subapps.id | Pass: Sub@2026#02",
       notes: "Akun Private, dilarang ubah email",
       status: "available",
@@ -101,6 +112,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-8",
       packageId: "chatgpt-sharing-1m",
+      orderId: null,
       credential: "gpt.share01@subapps.id | Pass: Share!2026",
       notes: "Maksimal 1 device aktif per pembeli",
       status: "sold",
@@ -111,6 +123,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-3",
       packageId: "netflix-private-1m",
+      orderId: null,
       credential: "nf.slot04@subapps.id | Pass: Nf4K!8821 | Profil 2 (PIN 1020)",
       notes: "1 Profil 1 User, support Smart TV & HP",
       status: "available",
@@ -119,6 +132,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-4",
       packageId: "netflix-private-1m",
+      orderId: null,
       credential: "nf.slot05@subapps.id | Pass: Nf4K!9932 | Profil 3 (PIN 3040)",
       notes: "Sedang menunggu konfirmasi pembayaran QRIS",
       status: "reserved",
@@ -129,6 +143,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-5",
       packageId: "canva-private-1y",
+      orderId: null,
       credential: "https://canva.com/brand/join?token=subapps-team-8821",
       notes: "Link invite tim resmi, langsung klik dari akun Canva pembeli",
       status: "available",
@@ -139,6 +154,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-6",
       packageId: "capcut-private-1m",
+      orderId: null,
       credential: "capcut.09@subapps.id | Pass: CcPro!2026",
       notes: "Support Mobile & Desktop PC/Mac",
       status: "available",
@@ -149,6 +165,7 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
     {
       id: "stk-7",
       packageId: "spotify-family-1m",
+      orderId: null,
       credential: "Invite Family: Jl. Sudirman No. 10, Jakarta | Token #SP-441",
       notes: "Terkirim otomatis ke pesanan INV20261207FD",
       status: "sold",
@@ -158,32 +175,48 @@ const SAMPLE_STOCKS_BY_PRODUCT: Record<string, readonly AdminProductStock[]> = {
 };
 
 export const INITIAL_ADMIN_PRODUCTS: readonly AdminProduct[] =
-  STORE_PRODUCTS.map((product) => ({
-    id: product.id,
-    slug: product.id,
-    name: product.name,
-    categoryId: product.categoryId,
-    categoryName: product.categoryLabel,
-    shortDescription: product.shortDescription,
-    fullDescription: product.fullDescription,
-    thumbnailUrl: product.thumbnailUrl ?? "",
-    bannerBgUrl: product.bannerBgUrl ?? "",
-    isPopular: Boolean(product.isPopular),
-    popularRank: product.popularRank ?? null,
-    rating: product.rating,
-    sold: product.sold,
-    isActive: true,
-    packages: product.packages.map((pkg) => ({
-      id: pkg.id,
-      group: pkg.group,
-      name: pkg.name,
-      durationDays: inferDurationDays(pkg.name),
-      price: pkg.price,
-      normalPrice: pkg.normalPrice,
+  STORE_PRODUCTS.map((product) => {
+    const prodStocks = SAMPLE_STOCKS_BY_PRODUCT[product.id] ?? [];
+    return {
+      id: product.id,
+      slug: product.id,
+      name: product.name,
+      categoryId: product.categoryId,
+      categoryName: product.categoryLabel,
+      shortDescription: product.shortDescription,
+      fullDescription: product.fullDescription,
+      thumbnailUrl: product.thumbnailUrl ?? "",
+      bannerBgUrl: product.bannerBgUrl ?? "",
+      isPopular: Boolean(product.isPopular),
+      popularRank: product.popularRank ?? null,
+      rating: product.rating,
+      satisfaction: product.satisfaction,
+      sold: product.sold,
       isActive: true,
-    })),
-    stocks: SAMPLE_STOCKS_BY_PRODUCT[product.id] ?? [],
-  }));
+      packages: product.packages.map((pkg, idx) => {
+        const availCount = prodStocks.filter(
+          (s) => s.packageId === pkg.id && s.status === "available"
+        ).length;
+        const hasCredentialRows = prodStocks.some((s) => s.packageId === pkg.id);
+        const mode = hasCredentialRows ? "credential_pool" : "manual_invite";
+        return {
+          id: pkg.id,
+          group: pkg.group,
+          name: pkg.name,
+          durationDays: inferDurationDays(pkg.name),
+          price: pkg.price,
+          normalPrice: pkg.normalPrice,
+          fulfillmentMode: mode,
+          manualStock: pkg.stock,
+          availableStockCount: availCount,
+          effectiveStock: mode === "manual_invite" ? pkg.stock : availCount,
+          sortOrder: idx + 1,
+          isActive: true,
+        };
+      }),
+      stocks: prodStocks,
+    };
+  });
 
 export function getProductStockStats(product: AdminProduct): {
   readonly availableCount: number;
@@ -195,10 +228,15 @@ export function getProductStockStats(product: AdminProduct): {
   let reservedCount = 0;
   let soldCount = 0;
 
+  for (const pkg of product.packages) {
+    if (pkg.isActive) {
+      availableCount += pkg.effectiveStock;
+    }
+  }
+
   for (const stock of product.stocks) {
-    if (stock.status === "available") availableCount += 1;
-    else if (stock.status === "reserved") reservedCount += 1;
-    else soldCount += 1;
+    if (stock.status === "reserved") reservedCount += 1;
+    else if (stock.status === "sold") soldCount += 1;
   }
 
   let lowestPrice: number | null = null;
@@ -209,32 +247,4 @@ export function getProductStockStats(product: AdminProduct): {
   }
 
   return { availableCount, reservedCount, soldCount, lowestPrice };
-}
-
-export function getDashboardInventorySummary(products: readonly AdminProduct[]): {
-  readonly totalProducts: number;
-  readonly totalPackages: number;
-  readonly totalAvailableStocks: number;
-  readonly totalStocks: number;
-} {
-  let totalPackages = 0;
-  let totalAvailableStocks = 0;
-  let totalStocks = 0;
-
-  for (const product of products) {
-    totalPackages += product.packages.length;
-    totalStocks += product.stocks.length;
-    for (const stock of product.stocks) {
-      if (stock.status === "available") {
-        totalAvailableStocks += 1;
-      }
-    }
-  }
-
-  return {
-    totalProducts: products.length,
-    totalPackages,
-    totalAvailableStocks,
-    totalStocks,
-  };
 }

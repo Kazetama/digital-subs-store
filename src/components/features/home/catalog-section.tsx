@@ -2,53 +2,31 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  Briefcase,
-  Film,
-  GraduationCap,
-  ImageIcon,
-  LayoutGrid,
-  Minus,
-  Music,
-  Palette,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ImageIcon, LayoutGrid, Minus, Plus } from "lucide-react";
 
 import { SectionHeader } from "@/components/common/section-header";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { filterCatalogProducts, STORE_PRODUCTS } from "@/data/products";
+import { getCategoryIcon } from "@/lib/category-icons";
 import { cn } from "@/lib/utils";
-import type { CatalogCategoryId } from "@/types";
-
-interface CategoryTab {
-  readonly id: CatalogCategoryId;
-  readonly label: string;
-  readonly icon: React.ComponentType<{ className?: string }>;
-}
-
-const CATEGORY_TABS: readonly CategoryTab[] = [
-  { id: "semua", label: "Semua", icon: LayoutGrid },
-  { id: "ai", label: "AI", icon: Sparkles },
-  { id: "streaming", label: "Streaming & Entertainment", icon: Film },
-  { id: "desain", label: "Desain & Editing", icon: Palette },
-  { id: "musik", label: "Musik & Audio", icon: Music },
-  { id: "office", label: "Productivity & Office", icon: Briefcase },
-  { id: "edukasi", label: "Edukasi", icon: GraduationCap },
-  { id: "vpn", label: "VPN & Keamanan", icon: ShieldCheck },
-];
+import type {
+  CatalogCategoryId,
+  StoreCategory,
+  StoreProduct,
+} from "@/types";
 
 const INITIAL_VISIBLE_COUNT = 12;
 
 interface CatalogSectionProps {
+  readonly products: readonly StoreProduct[];
+  readonly categories: readonly StoreCategory[];
   readonly searchQuery?: string;
   readonly selectedCategory?: CatalogCategoryId;
   readonly onCategoryChange?: (category: CatalogCategoryId) => void;
 }
 
 export function CatalogSection({
+  products,
+  categories,
   searchQuery = "",
   selectedCategory,
   onCategoryChange,
@@ -65,11 +43,21 @@ export function CatalogSection({
     setShowAll(false);
   };
 
-  const normalizedSearch = searchQuery.trim();
+  const normalizedSearch = searchQuery.trim().toLowerCase();
 
   const filteredProducts = React.useMemo(
-    () => filterCatalogProducts(STORE_PRODUCTS, activeCategory, searchQuery),
-    [activeCategory, searchQuery]
+    () =>
+      products.filter((product) => {
+        const matchesCategory =
+          activeCategory === "semua" || product.categoryId === activeCategory;
+        const matchesSearch =
+          !normalizedSearch ||
+          product.name.toLowerCase().includes(normalizedSearch) ||
+          product.categoryLabel.toLowerCase().includes(normalizedSearch) ||
+          product.shortDescription.toLowerCase().includes(normalizedSearch);
+        return matchesCategory && matchesSearch;
+      }),
+    [products, activeCategory, normalizedSearch]
   );
 
   const visibleProducts = showAll
@@ -97,22 +85,38 @@ export function CatalogSection({
         }
       />
 
-      {/* Category Filter Pills */}
+      {/* Dynamic Category Filter Pills */}
       <div
         role="tablist"
         aria-label="Filter kategori produk"
         className="mb-5 flex items-center gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {CATEGORY_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeCategory === tab.id;
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCategory === "semua"}
+          onClick={() => handleCategorySelect("semua")}
+          className={cn(
+            "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-all sm:text-sm",
+            activeCategory === "semua"
+              ? "border-foreground bg-foreground text-background shadow-sm"
+              : "border-border/70 bg-card/85 text-muted-foreground hover:border-border hover:bg-muted/70 hover:text-foreground"
+          )}
+        >
+          <LayoutGrid className="size-3.5 shrink-0" />
+          <span>Semua</span>
+        </button>
+
+        {categories.map((cat) => {
+          const Icon = getCategoryIcon(cat.iconKey);
+          const isActive = activeCategory === cat.id;
           return (
             <button
-              key={tab.id}
+              key={cat.id}
               type="button"
               role="tab"
               aria-selected={isActive}
-              onClick={() => handleCategorySelect(tab.id)}
+              onClick={() => handleCategorySelect(cat.id)}
               className={cn(
                 "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-all sm:text-sm",
                 isActive
@@ -121,7 +125,7 @@ export function CatalogSection({
               )}
             >
               <Icon className="size-3.5 shrink-0" />
-              <span>{tab.label}</span>
+              <span>{cat.name}</span>
             </button>
           );
         })}
@@ -151,11 +155,19 @@ export function CatalogSection({
           {visibleProducts.map((product) => (
             <Link
               key={product.id}
-              href={`/produk/${product.id}`}
+              href={`/produk/${product.slug ?? product.id}`}
               className="group relative flex aspect-[4/5] w-full flex-col justify-between overflow-hidden rounded-xl border border-border/70 bg-card/85 text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:rounded-2xl"
             >
-              {/* Full-card Skeleton Image Placeholder */}
-              <Skeleton className="pointer-events-none absolute inset-0 rounded-none opacity-85" />
+              {product.thumbnailUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={product.thumbnailUrl}
+                  alt={product.name}
+                  className="pointer-events-none absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              ) : (
+                <div className="pointer-events-none absolute inset-0 bg-muted/65" />
+              )}
 
               {/* Top Category Badge */}
               <div className="relative z-10 p-2 sm:p-2.5">
@@ -164,12 +176,14 @@ export function CatalogSection({
                 </span>
               </div>
 
-              {/* Center Placeholder Icon */}
-              <div className="relative z-10 flex flex-1 items-center justify-center">
-                <div className="flex size-9 items-center justify-center rounded-xl bg-background/60 text-muted-foreground/60 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 sm:size-11">
-                  <ImageIcon className="size-4 sm:size-5" />
+              {/* Center Fallback Icon only if no thumbnail uploaded */}
+              {!product.thumbnailUrl && (
+                <div className="relative z-10 flex flex-1 items-center justify-center">
+                  <div className="flex size-9 items-center justify-center rounded-xl bg-background/60 text-muted-foreground/60 backdrop-blur-xs transition-transform duration-200 group-hover:scale-105 sm:size-11">
+                    <ImageIcon className="size-4 sm:size-5" />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Bottom Dark Gradient Overlay: Title + Short Description */}
               <div className="relative z-10 bg-gradient-to-t from-zinc-950/90 via-zinc-950/60 to-transparent px-2 pt-7 pb-2 sm:px-3 sm:pt-8 sm:pb-2.5">
@@ -185,7 +199,6 @@ export function CatalogSection({
         </div>
       )}
 
-      {/* Load More / Show Less Button */}
       {hasMore && (
         <div className="mt-7 flex justify-center">
           <Button

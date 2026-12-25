@@ -1,29 +1,19 @@
 import type { PaymentMethod, PromoVoucher } from "@/types";
 
-export const PAYMENT_METHODS: readonly PaymentMethod[] = [
-  {
-    id: "qris",
-    name: "QRIS (Semua E-Wallet & Bank)",
-    group: "QRIS",
-    fee: 0,
-    badge: "Instan",
-  },
-  { id: "gopay", name: "GoPay", group: "E-Wallet", fee: 1000 },
-  { id: "dana", name: "DANA", group: "E-Wallet", fee: 1000 },
-  { id: "ovo", name: "OVO", group: "E-Wallet", fee: 1000 },
-  {
-    id: "bca-va",
-    name: "BCA Virtual Account",
-    group: "Virtual Account",
-    fee: 2500,
-  },
-  {
-    id: "mandiri-va",
-    name: "Mandiri Virtual Account",
-    group: "Virtual Account",
-    fee: 2500,
-  },
-];
+export const ADMIN_WHATSAPP_NUMBER = "62881038266245";
+export const ADMIN_WHATSAPP_DISPLAY = "+62 881-0382-66245";
+
+export const QRIS_PAYMENT_METHOD: PaymentMethod = {
+  id: "qris",
+  name: "QRIS (Semua E-Wallet & Mobile Banking)",
+  group: "QRIS",
+  fee: 0,
+  badge: "Bebas Admin",
+  description:
+    "Bayar via scan QRIS, lalu kirim data pesanan & bukti pembayaran ke WhatsApp Admin.",
+};
+
+export const PAYMENT_METHODS: readonly PaymentMethod[] = [QRIS_PAYMENT_METHOD];
 
 export const PROMO_VOUCHERS: readonly PromoVoucher[] = [
   {
@@ -43,12 +33,12 @@ export const PROMO_VOUCHERS: readonly PromoVoucher[] = [
 ];
 
 export const ORDER_STEPS: readonly string[] = [
-  "Pilih produk atau paket yang diinginkan.",
-  "Lengkapi formulir pemesanan jika diperlukan.",
-  "Tentukan jumlah pembelian jika tersedia.",
-  "Isi email dan nomor WhatsApp aktif.",
-  "Periksa kembali seluruh data yang telah diisi.",
-  "Pilih metode pembayaran yang tersedia.",
+  "Pilih produk atau paket layanan yang diinginkan.",
+  "Tentukan jumlah pembelian sesuai ketersediaan stok.",
+  "Isi alamat email aktif (wajib untuk pengiriman akun).",
+  "Isi nomor WhatsApp jika berkenan (opsional, untuk info promo & diskon pelanggan setia).",
+  "Masukkan kode voucher promo jika tersedia.",
+  "Lakukan pembayaran melalui QRIS dan kirim bukti bayar ke WhatsApp Admin.",
 ];
 
 export function findVoucherByCode(code: string): PromoVoucher | undefined {

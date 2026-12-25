@@ -9,7 +9,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "AI",
     product: "ChatGPT Plus Private - 1 Bulan",
     phoneMasked: "0812****8821",
-    paymentMethod: "QRIS (Instan)",
+    paymentMethod: "QRIS",
     price: 45000,
     status: "Berhasil",
   },
@@ -20,8 +20,8 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     date: "08 Dec 2026 00:01",
     category: "AI",
     product: "Claude Pro Private - 1 Bulan",
-    phoneMasked: "0857****1940",
-    paymentMethod: "GoPay",
+    phoneMasked: "-",
+    paymentMethod: "QRIS",
     price: 55000,
     status: "Berhasil",
   },
@@ -33,7 +33,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "Streaming & Entertainment",
     product: "Netflix 1P1U Private - 1 Bulan",
     phoneMasked: "0813****4412",
-    paymentMethod: "QRIS (Instan)",
+    paymentMethod: "QRIS",
     price: 35000,
     status: "Berhasil",
   },
@@ -45,7 +45,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "Musik & Audio",
     product: "Spotify Family Plan - 1 Bulan",
     phoneMasked: "0821****7709",
-    paymentMethod: "DANA",
+    paymentMethod: "QRIS",
     price: 19000,
     status: "Berhasil",
   },
@@ -56,8 +56,8 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     date: "07 Dec 2026 13:11",
     category: "Desain & Editing",
     product: "Canva Pro Invite - 1 Tahun",
-    phoneMasked: "0896****3155",
-    paymentMethod: "QRIS (Instan)",
+    phoneMasked: "-",
+    paymentMethod: "QRIS",
     price: 75000,
     status: "Berhasil",
   },
@@ -69,7 +69,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "Desain & Editing",
     product: "CapCut Pro Private - 1 Bulan",
     phoneMasked: "0852****6083",
-    paymentMethod: "OVO",
+    paymentMethod: "QRIS",
     price: 22000,
     status: "Berhasil",
   },
@@ -81,7 +81,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "Streaming & Entertainment",
     product: "YouTube Family Invite - 1 Bulan",
     phoneMasked: "0878****9214",
-    paymentMethod: "QRIS (Instan)",
+    paymentMethod: "QRIS",
     price: 15000,
     status: "Berhasil",
   },
@@ -92,8 +92,8 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     date: "06 Dec 2026 14:16",
     category: "Edukasi",
     product: "Duolingo Super Family - 1 Bulan",
-    phoneMasked: "0819****5520",
-    paymentMethod: "BCA Virtual Account",
+    phoneMasked: "-",
+    paymentMethod: "QRIS",
     price: 18000,
     status: "Berhasil",
   },
@@ -105,7 +105,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "Productivity & Office",
     product: "Notion Plus - 1 Bulan",
     phoneMasked: "0811****0478",
-    paymentMethod: "QRIS (Instan)",
+    paymentMethod: "QRIS",
     price: 29000,
     status: "Berhasil",
   },
@@ -117,7 +117,7 @@ export const RECENT_TRANSACTIONS: readonly TransactionRecord[] = [
     category: "Productivity & Office",
     product: "Microsoft 365 Family - 1 Tahun",
     phoneMasked: "0822****6391",
-    paymentMethod: "Mandiri Virtual Account",
+    paymentMethod: "QRIS",
     price: 160000,
     status: "Berhasil",
   },
@@ -129,11 +129,12 @@ export function findTransactionByQuery(
   const normalized = query.trim().toUpperCase();
   if (!normalized) return undefined;
 
-  return RECENT_TRANSACTIONS.find(
-    (tx) =>
-      tx.fullInvoice.toUpperCase() === normalized ||
+  return RECENT_TRANSACTIONS.find((tx) => {
+    const full = tx.fullInvoice?.toUpperCase() ?? "";
+    return (
+      full === normalized ||
       tx.maskedInvoice.toUpperCase() === normalized ||
-      (normalized.length >= 2 &&
-        tx.fullInvoice.toUpperCase().endsWith(normalized))
-  );
+      (normalized.length >= 2 && full.endsWith(normalized))
+    );
+  });
 }

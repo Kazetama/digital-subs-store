@@ -2,17 +2,30 @@ import Link from "next/link";
 import { ArrowLeft, Clock, ImageIcon, ShieldCheck, Zap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { StoreProduct } from "@/types";
+import type { StoreProduct, StoreSettingsPublic } from "@/types";
 
 export function ProductHeroHeader({
   product,
+  settings,
 }: {
   readonly product: StoreProduct;
+  readonly settings: StoreSettingsPublic;
 }) {
   return (
     <div className="relative overflow-hidden border-b border-border/60 bg-muted/40">
-      <Skeleton className="pointer-events-none absolute inset-0 rounded-none opacity-35" />
+      {product.bannerBgUrl ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={product.bannerBgUrl}
+            alt=""
+            className="pointer-events-none absolute inset-0 size-full object-cover opacity-20"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/60 via-background/70 to-background/90" />
+        </>
+      ) : (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-muted/50 via-background/60 to-background/90" />
+      )}
 
       <div className="relative mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-5">
@@ -26,10 +39,18 @@ export function ProductHeroHeader({
         </div>
 
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          {/* Tilted Skeleton App Icon */}
+          {/* Tilted App Icon */}
           <div className="relative flex size-20 shrink-0 -rotate-3 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-card shadow-lg sm:size-24">
-            <Skeleton className="size-full rounded-none" />
-            <ImageIcon className="pointer-events-none absolute size-7 text-muted-foreground/45" />
+            {product.thumbnailUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={product.thumbnailUrl}
+                alt={product.name}
+                className="size-full object-cover"
+              />
+            ) : (
+              <ImageIcon className="pointer-events-none size-7 text-muted-foreground/45" />
+            )}
           </div>
 
           {/* Product Summary */}
@@ -48,7 +69,7 @@ export function ProductHeroHeader({
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Badge className="gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300">
                 <Zap className="size-3" />
-                <span>Proses Instan</span>
+                <span>Proses Cepat</span>
               </Badge>
               <Badge className="gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
                 <ShieldCheck className="size-3" />
@@ -56,7 +77,7 @@ export function ProductHeroHeader({
               </Badge>
               <Badge className="gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/15 px-3 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-500/20 dark:text-sky-300">
                 <Clock className="size-3" />
-                <span>CS Online 08:00 - 21:00</span>
+                <span>CS Online {settings.csHours}</span>
               </Badge>
             </div>
           </div>
