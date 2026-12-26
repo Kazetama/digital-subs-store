@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# subapps — Digital Subscription Store
 
-## Getting Started
+**subapps** adalah platform e-commerce modern untuk penjualan aplikasi dan layanan langganan digital premium (AI, Streaming, Musik, Desain, hingga Produktivitas), dibangun menggunakan **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Drizzle ORM**, dan **Turso (libSQL)**.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## ✨ Fitur Utama
+
+### 🛒 Storefront (Pengguna)
+- **Katalog & Kategori Produk**: Pencarian, filter kategori, dan bagian *Most Purchased*.
+- **Halaman Detail Produk (`/produk/[id]`)**: Pemilihan paket langganan, ketersediaan stok real-time, dan proses checkout.
+- **Sistem Voucher**: Validasi kode diskon/promo secara langsung saat checkout (`/api/vouchers/validate`).
+- **Pelacakan Transaksi (`/cek-transaksi`)**: Cek status pesanan dan riwayat transaksi pelanggan.
+- **Testimoni & Tema**: Bagian ulasan pelanggan serta dukungan *Dark / Light Mode*.
+
+### 🛠️ Admin Dashboard (`/dashboard`)
+- **Ringkasan & Analitik (`/dashboard`)**: Pantauan performa toko, pesanan, dan metrik utama.
+- **Manajemen Produk (`/dashboard/produk`)**: Pengelolaan info produk, paket langganan, dan stok akun digital terenkripsi (**AES-256-GCM**).
+- **Manajemen Kategori & Voucher (`/dashboard/kategori`, `/dashboard/voucher`)**: CRUD kategori dan kode promo.
+- **Manajemen Pesanan & Pelanggan (`/dashboard/pesanan`, `/dashboard/pelanggan`)**: Pemrosesan order dan data pelanggan.
+- **Manajemen Konten & Pengaturan (`/dashboard/konten`, `/dashboard/pengaturan`)**: Pengaturan banner, ulasan/testimoni, akun admin, dan konfigurasi toko.
+- **Autentikasi (`/login`)**: Sistem login berbasis session untuk akses dashboard admin.
+
+---
+
+## 🛠️ Teknologi yang Digunakan
+
+- **Framework**: Next.js 16 (App Router) & React 19
+- **Bahasa**: TypeScript
+- **Styling & UI**: Tailwind CSS v4, shadcn/ui, Base UI, Lucide React
+- **Database & ORM**: Turso (libSQL) & Drizzle ORM
+- **Keamanan**: Enkripsi stok akun digital menggunakan **AES-256-GCM** (`STOCK_ENCRYPTION_KEY`)
+- **Notifikasi / Integrasi**: WhatsApp helper (`src/lib/whatsapp.ts`)
+
+---
+
+## ⚙️ Konfigurasi Environment
+
+Salin `.env.example` menjadi `.env.local` dan lengkapi variabel berikut:
+
+```env
+TURSO_DATABASE_URL="libsql://subapps-db-username.turso.io"
+TURSO_AUTH_TOKEN=""
+STOCK_ENCRYPTION_KEY=""
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> Untuk pengujian lokal tanpa koneksi Turso cloud, Anda dapat menggunakan `TURSO_DATABASE_URL="file:local.db"`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 📄 Lisensi
 
-## Learn More
+**Proprietary / Commercial License (Berbayar)**
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+© 2026 **Kazetama**. Seluruh hak cipta dilindungi undang-undang.  
+Perangkat lunak ini **bukan perangkat lunak gratis atau open-source**. Dilarang menyalin, memodifikasi, mendistribusikan ulang, atau menggunakan kode sumber ini untuk kepentingan komersial maupun non-komersial tanpa izin tertulis atau lisensi resmi dari pemilik.
